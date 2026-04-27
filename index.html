@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ahorcado Pokémon</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: #333;
+    }
+
+    .container {
+      background: #f8f9fa;
+      border-radius: 20px;
+      padding: 30px 40px;
+      max-width: 600px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      border: 2px solid #e9ecef;
+    }
+
+    h1 {
+      font-size: 2.2em;
+      margin-bottom: 10px;
+      color: #3c5aa6;
+    }
+
+    .pokemon-img {
+      width: 150px;
+      height: 150px;
+      image-rendering: pixelated;
+      margin: 15px auto;
+      filter: brightness(0);
+      transition: filter 0.5s ease;
+    }
+
+    .pokemon-img.revealed {
+      filter: brightness(1);
+    }
+
+    #palabra {
+      font-size: 2.5em;
+      letter-spacing: 12px;
+      margin: 20px 0;
+      font-weight: bold;
+      color: #3c5aa6;
+      min-height: 50px;
+    }
+
+    #estado {
+      font-size: 1.2em;
+      margin-bottom: 15px;
+      min-height: 28px;
+    }
+
+    .loading { color: #0984e3; }
+    .error { color: #d63031; font-weight: bold; }
+    .info { color: #00b894; }
+
+    .ahorcado {
+      font-family: monospace;
+      font-size: 1.3em;
+      line-height: 1.4;
+      white-space: pre;
+      margin: 15px 0;
+      color: #2d3436;
+    }
+
+    .input-area {
+      margin: 20px 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"] {
+      font-size: 1.8em;
+      width: 60px;
+      height: 60px;
+      text-align: center;
+      text-transform: uppercase;
+      border: 3px solid #3c5aa6;
+      border-radius: 10px;
+      outline: none;
+      background: #fff;
+      color: #2d3436;
+      font-weight: bold;
+    }
+
+    input[type="text"]:focus {
+      border-color: #ffcb05;
+      box-shadow: 0 0 10px rgba(255, 203, 5, 0.5);
+    }
+
+    button {
+      font-size: 1.2em;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 10px;
+      background: #3c5aa6;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+      background: #2c4a96;
+    }
+
+    button:disabled {
+      background: #b2bec3;
+      color: #636e72;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .letras-usadas {
+      margin-top: 15px;
+      font-size: 1.1em;
+      color: #2d3436;
+    }
+
+    .letras-usadas span {
+      display: inline-block;
+      margin: 3px;
+      padding: 4px 10px;
+      border-radius: 15px;
+      background: rgba(0,0,0,0.1);
+      font-weight: bold;
+      color: #fff;
+    }
+
+    .letras-usadas .correcta { background: #00b894; }
+    .letras-usadas .incorrecta { background: #d63031; }
+
+    .vida { font-size: 1.3em; margin: 10px 0; color: #d63031; }
+
+    @media (max-width: 480px) {
+      h1 { font-size: 1.6em; }
+      #palabra { font-size: 1.8em; letter-spacing: 8px; }
+      .container { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1> Ahorcado Pokémon</h1>
+
+    <img id="pokemonImg" class="pokemon-img" src="" alt="Pokémon secreto" style="display:none;">
+
+    <p id="estado" class="loading">Cargando Pokémon...</p>
+    <p class="vida" id="vida">❤️ Vidas: 6</p>
+
+    <div class="ahorcado" id="ahorcado"></div>
+
+    <p id="palabra"></p>
+
+    <div class="input-area">
+      <input type="text" id="letra" maxlength="1" placeholder="?" autocomplete="off">
+      <button id="btnIntentar" onclick="intentar()">Intentar</button>
+      <button onclick="nuevoJuego()"> Nuevo</button>
+    </div>
+
+    <div class="letras-usadas" id="letrasUsadas"></div>
+  </div>
+
+  <script>
+    // Variables del juego
+    let palabraSecreta = "";
+    let palabraOculta = [];
+    let vidas = 6;
+    let letrasUsadas = [];
+    let juegoTerminado = false;
+    let pokemonImgUrl = "";
+
+    // Dibujos del ahorcado según vidas restantes
+    const dibujos = [
+`
+  +---+
+  |   |
+  O   |
+ /|\  |
+ / \  |
+      |
+=========`,
+`
+  +---+
+  |   |
+  O   |
+ /|\  |
+ /    |
+      |
+=========`,
+`
+  +---+
+  |   |
+  O   |
+ /|\  |
+      |
+      |
+=========`,
+`
+  +---+
+  |   |
+  O   |
+ /|   |
+      |
+      |
+=========`,
+`
+  +---+
+  |   |
+  O   |
+  |   |
+      |
+      |
+=========`,
+`
+  +---+
+  |   |
+  O   |
+      |
+      |
+      |
+=========`,
+`
+  +---+
+  |   |
+      |
+      |
+      |
+      |
+=========`
+    ];
+
+    // Obtener un Pokémon aleatorio de la primera generación
+    async function obtenerPokemon() {
+      try {
+        mostrarEstado("Cargando Pokémon...", "loading");
+        document.getElementById("palabra").textContent = "";
+        document.getElementById("ahorcado").textContent = "";
+        document.getElementById("letrasUsadas").innerHTML = "";
+        document.getElementById("vida").textContent = "❤️ Vidas: 6";
+
+        const id = Math.floor(Math.random() * 151) + 1;
+        const res = await fetch("https://pokeapi.co/api/v2/pokemon/" + id);
+
+        if (!res.ok) throw new Error("Error de conexión con la API (" + res.status + ")");
+
+        const data = await res.json();
+
+        palabraSecreta = data.name.toUpperCase();
+        pokemonImgUrl = data.sprites.front_default || "";
+
+        palabraOculta = palabraSecreta.split("").map(() => "_");
+        vidas = 6;
+        letrasUsadas = [];
+        juegoTerminado = false;
+
+        // Configurar imagen
+        const img = document.getElementById("pokemonImg");
+        if (pokemonImgUrl) {
+          img.src = pokemonImgUrl;
+          img.style.display = "block";
+          img.classList.remove("revealed");
+        }
+
+        document.getElementById("btnIntentar").disabled = false;
+        document.getElementById("letra").disabled = false;
+
+        mostrarEstado("¡Adivina el Pokémon!", "info");
+        mostrarAhorcado();
+        mostrar();
+        document.getElementById("letra").focus();
+      } catch (error) {
+        console.error(error);
+        mostrarEstado("❌ Error: " + error.message + ". Revisa tu conexión y recarga.", "error");
+      }
+    }
+
+    function mostrar() {
+      document.getElementById("palabra").textContent = palabraOculta.join(" ");
+    }
+
+    function mostrarEstado(mensaje, clase) {
+      const estado = document.getElementById("estado");
+      estado.textContent = mensaje;
+      estado.className = clase;
+    }
+
+    function mostrarAhorcado() {
+      document.getElementById("ahorcado").textContent = dibujos[vidas];
+      document.getElementById("vida").textContent = "❤️ Vidas: " + vidas;
+    }
+
+    function intentar() {
+      if (juegoTerminado) return;
+
+      const input = document.getElementById("letra");
+      const letra = input.value.toUpperCase().trim();
+      input.value = "";
+
+      if (!letra || !/^[A-ZÑ]$/.test(letra)) {
+        mostrarEstado("⚠️ Ingresa una letra válida", "error");
+        input.focus();
+        return;
+      }
+
+      if (letrasUsadas.some(l => l.letra === letra)) {
+        mostrarEstado("⚠️ Ya usaste la letra " + letra, "error");
+        input.focus();
+        return;
+      }
+
+      let acierto = false;
+      for (let i = 0; i < palabraSecreta.length; i++) {
+        if (palabraSecreta[i] === letra) {
+          palabraOculta[i] = letra;
+          acierto = true;
+        }
+      }
+
+      letrasUsadas.push({ letra: letra, correcta: acierto });
+      mostrarLetrasUsadas();
+
+      if (!acierto) {
+        vidas--;
+        mostrarAhorcado();
+      }
+
+      mostrar();
+
+      if (!palabraOculta.includes("_")) {
+        juegoTerminado = true;
+        document.getElementById("pokemonImg").classList.add("revealed");
+        mostrarEstado("🎉 ¡Ganaste! Era: " + palabraSecreta, "info");
+        document.getElementById("btnIntentar").disabled = true;
+        document.getElementById("letra").disabled = true;
+      } else if (vidas === 0) {
+        juegoTerminado = true;
+        document.getElementById("pokemonImg").classList.add("revealed");
+        palabraOculta = palabraSecreta.split("");
+        mostrar();
+        mostrarEstado(" ¡Perdiste! Era: " + palabraSecreta, "error");
+        document.getElementById("btnIntentar").disabled = true;
+        document.getElementById("letra").disabled = true;
+      } else {
+        mostrarEstado(acierto ? "✅ ¡Bien!" : "❌ Incorrecto", acierto ? "info" : "error");
+        input.focus();
+      }
+    }
+
+    function mostrarLetrasUsadas() {
+      const contenedor = document.getElementById("letrasUsadas");
+      contenedor.innerHTML = "<strong>Letras usadas:</strong><br>" +
+        letrasUsadas.map(l => `<span class="${l.correcta ? 'correcta' : 'incorrecta'}">${l.letra}</span>`).join("");
+    }
+
+    function nuevoJuego() {
+      obtenerPokemon();
+    }
+
+    // Permitir presionar Enter para jugar
+    document.getElementById("letra").addEventListener("keypress", function(e) {
+      if (e.key === "Enter") intentar();
+    });
+
+    // Iniciar el juego al cargar la página
+    obtenerPokemon();
+  </script>
+
+</body>
+</html>
+
